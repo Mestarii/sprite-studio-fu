@@ -95,7 +95,7 @@
   <button id="export">Descargar solicitud de generación</button>
   <small>La descarga contiene la solicitud JSON. Para producir los sprites, entrega también la ilustración de referencia al generador.</small>
 </main>
-<script src="studio-preview-v3.js?v=grid-size-1"></script>
+<script src="studio-preview-v3.js?v=combat-magic-1"></script>
 <script>
   const reference = document.querySelector('#reference'), preview = document.querySelector('#preview');
   let previewUrl;
@@ -253,6 +253,25 @@
       instruction: `Encuadra para Foundry a escala de imagen 1, con una huella de 1×1 casilla como referencia. En el primer cuadro de reposo, mide ${measure} sobre el alfa del personaje (alfa ≥ 32 de 255, sin contar sombras, auras ni efectos externos). Debe ocupar aproximadamente el 92 % del cuadro, unos ${target} px de ${dimension} px, con un rango del 90 % al 94 %. ${alignment} Aprueba esa pose a tamaño de tablero y usa su escala corporal en todos los cuadros, incluidas carrera, sigilo, combate, fatiga, caída y recuperación. Al agacharse o tumbarse cambia la silueta por la postura, sin estirarla para recuperar altura. Deja ${minTransparentMarginPx} px transparentes hasta cada borde y mantén extremidades, equipo y efectos dentro del cuadro. Exporta native-idle.webp a partir del primer cuadro de reposo con el mismo encuadre y comprueba las hojas terminadas antes de entregar el paquete. Mantén scale en el valor del manifiesto y deja que Foundry aplique las dimensiones reales del token.`,
     };
   }
+  function combatTimingFor(name, fps) {
+    const kind = /^dnd_(melee|weapon)_/.test(name) ? 'attack'
+      : name.startsWith('dnd_summon_') ? 'summon'
+      : /^dnd_(cast|spell)_/.test(name) ? 'spell' : undefined;
+    if (!kind) return undefined;
+    const addedFrames = Math.round({ attack:1.25, spell:1.5, summon:1.75 }[kind] * fps);
+    return { kind, addedFrames, addedSeconds:addedFrames / fps };
+  }
+
+  function extendCombatTimings(animations) {
+    return Object.fromEntries(Object.entries(animations).map(([name, clip]) => {
+      const timing = combatTimingFor(name, clip.fps);
+      return [name, timing ? {
+        ...clip, frames:clip.frames + timing.addedFrames, columns:Math.min(clip.columns ?? clip.frames, 8)
+      } : clip];
+    }));
+  }
+
+  const combatGuide = 'Conserva las seis familias de magia del manifiesto y las cuatro variantes de lanzamiento a distancia. Da más tiempo a la preparación y recuperación de los ataques, con un impacto rápido. En los hechizos, dibuja cómo la luz se acumula en las manos o antebrazos y forma un sello en la dirección del gesto. Mantén el aro legible durante la canalización con un contorno luminoso, marcas gruesas y contraste sobre la cuadrícula. En invocaciones, conecta los sellos de las manos con un círculo de suelo. Integra los sellos en la hoja transparente y conserva el acabado y la perspectiva del perfil en todos los cuadros.';
   const demoSelector = mountSpriteDemos();
   document.querySelector('#export').onclick = async () => {
     const id = document.querySelector('#id').value.trim();
@@ -274,11 +293,12 @@
     }
     const tokenFraming = packManifest ? tokenFramingFor(packManifest.frame, profile === 'topdown_token') : undefined;
     if (tokenFraming) artDirection.framing += ' ' + tokenFraming.instruction;
-    const notes = ['Antes de generar los sprites, prepara la ilustración según referencePreparation si hace falta.', artDirection.finish, artDirection.palette, artDirection.identity, artDirection.framing, artDirection.motion, document.querySelector('#notes').value.trim()].filter(Boolean).join('\n');
+    const notes = ['Antes de generar los sprites, prepara la ilustración según referencePreparation si hace falta.', artDirection.finish, artDirection.palette, artDirection.identity, artDirection.framing, artDirection.motion, combatGuide, document.querySelector('#notes').value.trim()].filter(Boolean).join('\n');
 
     const timings = {idle:[6,6,true],run:[8,12,true],run_ne:[8,12,true],run_se:[8,12,true],fall:[6,10,false],down:[1,1,true],rise:[6,10,false],hurt:[10,8,false],idle_step:[8,8,false],idle_look:[10,8,false],idle_scratch:[12,8,false],idle_adjust:[10,8,false],hurt_guard:[10,8,false],idle_exhausted:[12,6,true]};
-    const animationSpecs = packManifest
-      ? Object.fromEntries(Object.entries(packManifest.animations).map(([name, spec]) => [name, {...spec}]))
+    const packageAnimations = packManifest ? extendCombatTimings(packManifest.animations) : undefined;
+    const animationSpecs = packageAnimations
+      ? Object.fromEntries(Object.entries(packageAnimations).map(([name, spec]) => [name, {...spec}]))
       : Object.fromEntries(Object.entries(timings).map(([name,[frames,fps,loop]]) => [name,{frames,fps,loop}]));
     const poses = {
       idle_step:'Usar el reposo aprobado como base. Mantener un pie plantado, levantar ligeramente el otro y volver a la misma pose.',
@@ -305,13 +325,19 @@
         dnd_weapon_light:'Golpe directo y rápido con el brazo. Recuperar la postura con un paso corto.',
         dnd_weapon_heavy:'Anticipar con todo el cuerpo, descargar el gesto con firmeza y recuperar el equilibrio.',
         dnd_weapon_finesse:'Desplazar el peso con precisión y marcar un gesto rápido de muñeca y antebrazo.',
-        dnd_cast_cone:'Proyectar ambas manos al frente con esfuerzo visible y un círculo arcano frente a las palmas.',
+        dnd_cast_cone:'Extender los brazos y formar un sello amplio delante de las palmas. Orientar la abertura del aro en la dirección del cono.',
+        dnd_cast_a:'Apuntar con una mano. Condensar un aro concéntrico delante de la palma y soltar la descarga en línea.',
+        dnd_cast_b:'Barrer con un antebrazo y liberar un sello segmentado que apunte hacia el objetivo.',
+        dnd_cast_c:'Alternar las manos durante la carga, reunir ambas corrientes en un sello de doble órbita y proyectarlo.',
+        dnd_cast_d:'Elevar una mano, reunir chispas en un sello radial y soltarlo con un gesto descendente.',
+        dnd_spell_burst:'Acumular luz en las manos y abrir un sello expansivo al separarlas.',
+        dnd_spell_ward:'Cruzar los antebrazos y abrir un sello protector con un arco visible delante del cuerpo.',
+        dnd_spell_focus:'Formar un aro compacto entre las manos y sostener sus marcas visibles mientras se concentra.',
       };
       for (const name of Object.keys(animationSpecs)) {
         const motion = name.startsWith('posture_sneak_') ? 'Caminar en cuclillas con pasos cortos y controlados. Mantener la vista de espalda al subir y la orientación del giro en las diagonales.'
           : name.startsWith('posture_hide_') ? 'Mantenerse en cuclillas y atento en la dirección indicada. Mostrar la espalda al norte.'
-          : name.startsWith('dnd_summon_') ? 'Conjurar con las manos y un círculo amplio a la altura del suelo centrado en los pies. Usar el color correspondiente al tono del conjuro.'
-          : name.startsWith('dnd_cast_') ? 'Preparar y soltar el gesto de lanzar magia a distancia. Variar la posición de manos y el círculo de invocación.'
+          : name.startsWith('dnd_summon_') ? 'Encender un sello junto a cada mano que conjura y conectar su energía con un círculo amplio en el suelo, centrado en el apoyo del cuerpo. Usar el color correspondiente al conjuro.'
           : undefined;
         const pose = combatPoses[name] ?? motion;
         if (pose) animationSpecs[name].pose = pose;
@@ -324,17 +350,27 @@
       }
       animationSpecs.posture_rage.pose = 'Ensanchar y tensar los hombros, flexionar los brazos y adelantar el peso. Comunicar la furia con la silueta bajo la cámara cenital.';
     }
+    for (const [name, spec] of Object.entries(animationSpecs)) {
+      const timing = combatTimingFor(name, spec.fps);
+      if (!timing) continue;
+      const phase = timing.kind === 'attack'
+        ? 'Usar el tiempo extra para anticipación y recuperación con poses dibujadas. Mantener rápido el golpe.'
+        : 'Usar el tiempo extra para cargar y mantener legible el sello. Anclar su origen a las palmas o los antebrazos y disiparlo tras lanzar.';
+      spec.pose = [spec.pose, phase, `Duración total de ${(spec.frames / spec.fps).toFixed(2)} s.`].filter(Boolean).join(' ');
+      spec.timing = timing;
+    }
     const playback = {
       idleGestures:{base:'idle', variants:['idle_look','idle_scratch','idle_adjust','idle_step'], delaySeconds:[8,16], selection:'randomExceptLast', playOnce:true, resetDelayOnActivity:true, interruptOn:['move-start','damage','incapacitated','idle_exhausted']},
       damage:{variants:['hurt','hurt_guard'], selection:'alternatePerTokenPerHit', after:'resolveCurrentState', onIncapacitated:'fall'},
       restingHealth:{current:'hp', maximum:'maxHp', requirePositiveMaximum:true, exhaustedWhen:'0 < hp && 2 * hp < maxHp', exhausted:'idle_exhausted', normal:'idle', onZero:'fall_then_down', unknownMaximum:'idle', reevaluateOn:['tokenReady','hpChanged','maxHpChanged','move-stop','damageComplete','riseComplete']}
     };
-    const output = { ...profiles[generationProfile].output, animations:Object.keys(animationSpecs), animationSpecs, playback:packManifest?.playback ?? playback };
+    const output = { ...profiles[generationProfile].output, animations:Object.keys(animationSpecs), animationSpecs, playback:packManifest?.playback ?? playback, combatGuide };
     if (packManifest) {
       const { frame, scale, viewport, textureSampling, actions, conditions } = packManifest;
       Object.assign(output, { anchor:frame.anchor, baseline:frame.baseline, scale, viewport, textureSampling, actions, conditions, tokenFraming });
       output.foundryManifest = {
         ...packManifest,
+        animations: packageAnimations,
         id,
         label:id,
         source:{ ...packManifest.source, reference:'reference.webp' },

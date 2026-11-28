@@ -108,6 +108,8 @@ function mountSpriteDemos() {
       { clip: 'stop_e', seconds: .55, elevation: .09 },
       { clip: 'idle_look', elevation: .09 },
       { clip: 'dnd_weapon_heavy', elevation: .09 },
+      { clip: 'dnd_cast_cone', elevation: .09 },
+      { clip: 'dnd_summon_fire', elevation: .09 },
       { clip: 'hurt', elevation: .09 },
       { clip: 'fall', elevation: .09 },
       { clip: 'down', seconds: 1.25, elevation: .09 },
@@ -134,6 +136,7 @@ function mountSpriteDemos() {
       { clip: 'posture_rage', seconds: 1.35, fadeIn: true },
       { clip: 'dnd_weapon_heavy' },
       { clip: 'dnd_cast_cone' },
+      { clip: 'dnd_cast_c' },
       { clip: 'dnd_summon_nature' },
       { clip: 'hurt_guard' },
       { clip: 'idle_exhausted', seconds: .8 },
@@ -165,6 +168,7 @@ function mountSpriteDemos() {
       { clip: 'posture_rage', seconds: 1.25, fadeIn: true },
       { clip: 'dnd_weapon_finesse' },
       { clip: 'dnd_cast_cone' },
+      { clip: 'dnd_cast_b' },
       { clip: 'dnd_summon_arcane' },
       { clip: 'hurt_guard' },
       { clip: 'fall' },
@@ -177,7 +181,112 @@ function mountSpriteDemos() {
     }));
   }
 
-  function drawPose(surface, context, pose, position, alpha, fitWidth, clip, elevation = 0) {
+  function combatFrameAt(index, count, timing) {
+    const ratios = timing.kind === 'attack' ? [.24, .78] : [.25, .5, .78];
+    const portions = timing.kind === 'attack' ? [.55, .45] : [.18, .66, .16];
+    let spent = 0;
+    for (const [i, ratio] of ratios.entries()) {
+      const frame = Math.round((count - 1) * ratio);
+      const hold = i === ratios.length - 1 ? timing.addedFrames - spent : Math.round(timing.addedFrames * portions[i]);
+      if (index < frame + spent) return index - spent;
+      if (index < frame + spent + hold) return frame;
+      spent += hold;
+    }
+    return Math.min(count - 1, index - spent);
+  }
+
+  const spellPositions = {
+    pixel_legacy: { cone:[.81,.51], cast:[.80,.42], hands:[[.21,.43],[.92,.18]], ground:[.53,.88] },
+    topdown_pixel: { cone:[.81,.57], cast:[.78,.41], hands:[[.24,.33],[.85,.31]], ground:[.52,.84] },
+    topdown_hd: { cone:[.87,.34], cast:[.87,.33], hands:[[.30,.41],[.77,.41]], ground:[.53,.86] },
+    topdown_token: { cone:[.85,.24], cast:[.85,.24], hands:[[.85,.13]], ground:[.50,.52] },
+  };
+  const spellColors = {
+    fire:'#ffb760', frost:'#95e5ff', nature:'#a8f38d', radiant:'#ffec9d',
+    shadow:'#d4a5ff', storm:'#a6bcff', arcane:'#b9a4ff',
+  };
+  let effectsCanvas;
+
+  function drawSpell(context, left, top, width, height, effect, layer, alpha) {
+    const { name, phase, seconds } = effect;
+    const summon = name.startsWith('dnd_summon_');
+    if (layer === 'ground' && !summon) return;
+    const energy = Math.max(0, Math.min(1, (phase - .13) / .22, (1 - phase) / .21));
+    if (!energy) return;
+    const coords = spellPositions[selection.profile];
+    const overhead = selection.profile === 'topdown_token';
+    const color = summon ? spellColors[name.slice(11)] ?? spellColors.arcane
+      : name === 'dnd_cast_cone' ? '#8aeaff' : spellColors.arcane;
+    effectsCanvas ??= document.createElement('canvas');
+    const dim = pack.frame.width;
+    if (effectsCanvas.width !== dim || effectsCanvas.height !== dim) effectsCanvas.width = effectsCanvas.height = dim;
+    const pen = effectsCanvas.getContext('2d');
+    pen.clearRect(0, 0, dim, dim);
+    pen.save();
+    pen.scale(dim, dim);
+    pen.globalAlpha = energy;
+
+    const runeCount = { dnd_cast_b:6, dnd_cast_c:8, dnd_cast_d:10 }[name] ?? 8;
+    const spin = seconds * Math.PI * .7;
+    function ring(x, y, rx, ry, small = false) {
+      const scale = (.67 + energy * .33) * (1 + .025 * Math.sin(seconds * 8));
+      rx *= scale;
+      ry *= scale;
+      const ellipse = (portion, stroke, line) => {
+        pen.beginPath();
+        pen.ellipse(x, y, rx * portion, ry * portion, 0, 0, Math.PI * 2);
+        pen.strokeStyle = stroke;
+        pen.lineWidth = line;
+        pen.stroke();
+      };
+      ellipse(1, '#252747', .034);
+      ellipse(1, color, .021);
+      ellipse(.76, '#f4f8ff', .011);
+      if (small) return;
+      pen.strokeStyle = color;
+      pen.lineWidth = .014;
+      for (let i = 0; i < runeCount; i++) {
+        const angle = spin + i * (Math.PI * 2 / runeCount);
+        pen.beginPath();
+        pen.moveTo(x + rx * .57 * Math.cos(angle), y + ry * .57 * Math.sin(angle));
+        pen.lineTo(x + rx * .89 * Math.cos(angle + .09), y + ry * .89 * Math.sin(angle + .09));
+        pen.stroke();
+      }
+    }
+
+    if (layer === 'ground') {
+      const [x,y] = coords.ground;
+      ring(x, y, .42, overhead ? .42 : .102);
+    } else if (summon) {
+      for (const [x, y] of coords.hands) {
+        ring(x, y, .051, .064, true);
+        const dx = coords.ground[0] - x;
+        const dy = coords.ground[1] - y;
+        pen.fillStyle = color;
+        for (let i = 0; i < 4; i++) {
+          const t = (i / 5 + seconds * .85) % .66;
+          pen.fillRect(x + t * dx, y + t * dy, .013, .013);
+        }
+      }
+    } else {
+      const cone = name === 'dnd_cast_cone';
+      const [centerX, y] = cone ? coords.cone : coords.cast;
+      const x = centerX - (1 - energy) * .048;
+      const handX = centerX - .084;
+      pen.fillStyle = '#f4f8ff';
+      for (let i = 0; i < 4; i++) {
+        const t = (i / 4 + seconds * 2) % 1;
+        pen.fillRect(handX + t * (x - handX), y - .02 * Math.sin(t * Math.PI), .014, .014);
+      }
+      pen.fillRect(handX - .012, y - .01, .022, .022);
+      ring(x, y, cone ? .098 : .096, cone && !overhead ? .175 : .101);
+    }
+    pen.restore();
+    context.globalAlpha = alpha;
+    context.drawImage(effectsCanvas, left, top, width, height);
+  }
+
+  function drawPose(surface, context, pose, position, alpha, fitWidth, clip, elevation = 0, effect) {
     const { frame, pixelArt } = pack;
     const image = clip?.image ?? pack.image;
     const columns = clip?.columns ?? pack.columns;
@@ -195,11 +304,15 @@ function mountSpriteDemos() {
     const align = pixelArt ? Math.round : value => value;
     const drawWidth = align(frame.width * size);
     const drawHeight = align(frame.height * size);
+    const left = align(width * position - drawWidth / 2);
+    const top = align(height * (.83 - elevation) - frame.baseline * size);
     context.imageSmoothingEnabled = !pixelArt;
     context.globalAlpha = alpha;
+    if (effect) drawSpell(context, left, top, drawWidth, drawHeight, effect, 'ground', alpha);
     context.drawImage(image,
       pose % columns * frame.width, Math.floor(pose / columns) * frame.height, frame.width, frame.height,
-      align(width * position - drawWidth / 2), align(height * (.83 - elevation) - frame.baseline * size), drawWidth, drawHeight);
+      left, top, drawWidth, drawHeight);
+    if (effect) drawSpell(context, left, top, drawWidth, drawHeight, effect, 'hands', alpha);
     context.globalAlpha = 1;
   }
 
@@ -222,9 +335,10 @@ function mountSpriteDemos() {
         return false;
       }
     }
-    const frameIndex = step.clip === 'stop_e'
-      ? Math.floor(progress * clip.frames.length)
-      : Math.floor(time * clip.fps);
+    const index = Math.floor(time * clip.fps);
+    const frameIndex = step.combat && !clip.failed
+      ? combatFrameAt(index, clip.frames.length, step.combat)
+      : step.clip === 'stop_e' ? Math.floor(progress * clip.frames.length) : index;
     const pose = clip.frames[frameIndex % clip.frames.length];
     const distance = step.slowdown ? 1 - (1 - progress) ** 2 : progress;
     const position = step.from === undefined ? .5 : step.from + (step.to - step.from) * distance;
@@ -232,7 +346,9 @@ function mountSpriteDemos() {
     const alpha = showStatic ? 1 : step.fadeIn ? Math.min(1, time / .18) :
       step.fadeOut ? Math.min(1, (step.seconds - time) / .24) : 1;
     const elevation = (step.elevation ?? 0) + (step.lift ?? 0) * distance;
-    drawPose(canvas, ctx, pose, showStatic ? .5 : position, alpha, .44, clip, elevation);
+    const effect = step.combat && step.combat.kind !== 'attack' && !clips[step.clip].failed
+      ? { name:step.clip, phase:progress, seconds:time } : undefined;
+    drawPose(canvas, ctx, pose, showStatic ? .5 : position, alpha, .44, clip, elevation, effect);
 
     if (idleContext && pack.sheetClips) {
       const { gestures } = pack;
@@ -314,6 +430,10 @@ function mountSpriteDemos() {
         height: frame.height * Math.ceil(frames / columns),
       }];
     }));
+    if (profile === 'topdown_token') {
+      // The troll's open free-hand pose supplies the body for these web-only previews.
+      clips.dnd_cast_cone = clips.dnd_summon_fire = clips.hurt;
+    }
     const failure = await requestClip(clips.idle);
     if (failure) throw failure;
     const [minDelay, maxDelay] = manifest.idleGestures.delaySeconds;
@@ -384,7 +504,10 @@ function mountSpriteDemos() {
         topdown_pixel: makeLoryScenes,
         pixel_legacy: makeJavlightScenes,
       }[profile] ?? makeScenes;
-      scenes = makeProfileScenes(pack.clips);
+      scenes = makeProfileScenes(pack.clips).map(step => {
+        const combat = combatTimingFor(step.clip, pack.clips[step.clip].fps);
+        return combat ? { ...step, combat, seconds:step.seconds + combat.addedSeconds } : step;
+      });
       sceneDuration = scenes.reduce((sum, step) => sum + step.seconds, 0);
       elapsed = 0;
       status.hidden = true;
