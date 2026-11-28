@@ -95,7 +95,7 @@
   <button id="export">Descargar solicitud de generación</button>
   <small>La descarga contiene la solicitud JSON. Para producir los sprites, entrega también la ilustración de referencia al generador.</small>
 </main>
-<script src="studio-preview-v3.js?v=combat-magic-1"></script>
+<script src="studio-preview-v3.js?v=pack-contract-1"></script>
 <script>
   const reference = document.querySelector('#reference'), preview = document.querySelector('#preview');
   let previewUrl;
@@ -177,7 +177,7 @@
         },
         review: 'Comparar el reposo aprobado con los cuadros activos a escala del tablero y con ampliación por vecino más cercano. Mantener el contraste entre píxeles y la nitidez de los bordes al iniciar cada gesto. El último cuadro de caída y el primero de levantarse comparten la misma pose en el suelo.'
       },
-      output: { frame:'96x96', imageFormat:'webp', transparent:true, webp:{lossless:true,alpha:true}, sheetLayout:'Una hoja por animación. Mantener el formato, el orden y el número de columnas indicados en el manifiesto.', textureSampling:'nearest', pixelArt:{ grid:{width:96,height:96}, paletteSource:'approved-idle', maxBodyColors:96, antialias:false, dither:false, characterAlpha:'binary' }, directions:['n','ne','e','se','s','sw','w','nw'] }
+      output: { imageFormat:'webp', transparent:true, webp:{lossless:true,alpha:true}, pixelArt:{ grid:{width:96,height:96}, paletteSource:'approved-idle', maxBodyColors:96, antialias:false, dither:false, characterAlpha:'binary' } }
     },
     topdown_pixel: {
       artDirection: {
@@ -193,7 +193,7 @@
         },
         review: 'Comparar el reposo aprobado con los cuadros activos a tamaño de token y ampliados por vecino más cercano. Comprobar que se conservan el nivel de contraste, la transparencia, la escala, el apoyo de pies y los detalles distintivos del personaje.'
       },
-      output: { frame:'96x96', imageFormat:'webp', transparent:true, webp:{lossless:true,alpha:true}, sheetLayout:'Una hoja por animación, de izquierda a derecha y de arriba abajo. Conservar las columnas declaradas en cada animación.', textureSampling:'nearest', pixelArt:{ grid:{width:96,height:96}, colorGrid:{width:64,height:64}, paletteSource:'approved-idle', maxBodyColors:112, contrast:'soft', antialias:false, dither:false, characterAlpha:'preserve' }, directions:['n','ne','e','se','s','sw','w','nw'] }
+      output: { imageFormat:'webp', transparent:true, webp:{lossless:true,alpha:true}, pixelArt:{ grid:{width:96,height:96}, colorGrid:{width:64,height:64}, paletteSource:'approved-idle', maxBodyColors:112, contrast:'soft', antialias:false, dither:false, characterAlpha:'preserve' } }
     },
     topdown_hd: {
       artDirection: {
@@ -210,7 +210,7 @@
         motion: 'Preparar carrera en ocho sentidos y mostrar la espalda al correr hacia el norte. Crear reposo direccional con respiración y pies apoyados. Construir cada gesto con poses completas y sucesivas de anticipación, acción y regreso. Evitar interpolación óptica, fundidos entre poses o superposición de extremidades. Reproducir gestos tras 6–14 s de quietud, incluidos gestos de espalda y de fatiga. Crear las posturas, los movimientos sigilosos, las reacciones a condiciones y los gestos de combate descritos en el manifiesto. Animar los ataques con el cuerpo del personaje. En los conjuros usar los círculos arcanos indicados por el tipo de lanzamiento.',
         review: 'Revisar cuadro a cuadro y a escala del tablero. Comprobar anatomía, anclaje, silueta, luz y detalle. Aplicar la compresión WebP indicada a las hojas completas.'
       },
-      output: { frame:'512x512', imageFormat:'webp', transparent:true, webp:{quality:89,alpha:true}, sheetLayout:'Una hoja por animación, de izquierda a derecha y de arriba abajo. Máximo 8 columnas; declarar columns si hay más de una fila.', maxColumns:8, textureSampling:'linear', directions:['n','ne','e','se','s','sw','w','nw'] }
+      output: { imageFormat:'webp', transparent:true, webp:{quality:89,alpha:true} }
     },
     topdown_token: {
       generationProfile: 'topdown_hd',
@@ -264,14 +264,14 @@
 
   function extendCombatTimings(animations) {
     return Object.fromEntries(Object.entries(animations).map(([name, clip]) => {
-      const timing = combatTimingFor(name, clip.fps);
-      return [name, timing ? {
-        ...clip, frames:clip.frames + timing.addedFrames, columns:Math.min(clip.columns ?? clip.frames, 8)
+      const addedFrames = combatTimingFor(name, clip.fps)?.addedFrames;
+      return [name, addedFrames ? {
+        ...clip, frames:clip.frames + addedFrames, columns:Math.min(clip.columns ?? clip.frames, 8)
       } : clip];
     }));
   }
 
-  function productionFor(animations) {
+  function productionFor(animations, poses) {
     const canonicalSheets = new Map();
     const sharedSheets = {};
     for (const [name, { sheet, frames, columns = frames, fps, loop }] of Object.entries(animations)) {
@@ -281,15 +281,19 @@
       else canonicalSheets.set(layout, name);
     }
     return {
-      animationSource: 'output.animationSpecs',
-      packagingTemplate: 'output.foundryManifest',
+      animationSource: 'output.foundryManifest.animations',
+      poses,
       sharedSheets,
+      derivedFrames: {
+        down: { source: 'fall', frame: 'last' },
+      },
       steps: [
         'Usa la ilustración del usuario como fuente del personaje. Aplica referencePreparation una vez y solo cuando la imagen lo requiera.',
         'Fija una pose maestra con artDirection, identityLock, notes y output.tokenFraming. Reutilízala como referencia visual durante toda la producción.',
-        'Produce el repertorio completo de output.animationSpecs. Respeta las poses, los fotogramas, los FPS y el orden de todas las secuencias. Trabaja por familias de animación y guarda las hojas aprobadas. Retoma desde la última hoja válida y regenera únicamente los cuadros o las hojas que requieran corrección.',
-        'Para cada entrada de sharedSheets, genera una sola vez la hoja indicada y usa ese archivo para ambas claves del manifiesto. Si un empalme exige el mismo dibujo en dos secuencias, coloca el cuadro aprobado en ambas celdas. Conserva el arte propio de las demás poses y variantes.',
-        'Usa output.combatGuide para los sellos y las fases de combate. Una vez disponibles los dibujos, ensambla las hojas y valida dimensiones y transparencia con herramientas de imagen. Escribe el manifiesto a partir de output.foundryManifest y obtén native-idle.webp del primer cuadro de reposo.',
+        'Genera una vez cada hoja de animationSource. Usa production.poses para las indicaciones de dibujo. Respeta todos los fotogramas, FPS y poses; trabaja por familias, guarda las hojas aprobadas y corrige solo los cuadros defectuosos.',
+        'Usa el mismo archivo para cada alias de sharedSheets. Extrae down del último cuadro de fall; úsalo también para empezar rise y termina rise con el primer cuadro de idle. Conserva las tres variantes animadas de inconsciencia.',
+        'Usa output.combatGuide para los sellos y las fases de combate. Ensambla con las columnas y los nombres exactos del manifiesto, valida tamaño y transparencia y guarda el primer cuadro de idle como native-idle.webp.',
+        'Copia output.foundryManifest como packs/<id>/manifest.json y agrega output.foundryRegistryEntry a packs/index.json sin reemplazar los demás personajes.',
       ],
     };
   }
@@ -308,14 +312,15 @@
     const artDirection = { ...selectedProfile.artDirection, styleSample: { src: stillUrl } };
     let packManifest;
     try {
-      packManifest = await loadProfileManifest(generationProfile);
+      packManifest = await loadProfileManifest(profile === 'topdown_token' ? 'topdown_token_generation' : generationProfile);
     } catch {
       return alert('No se pudo cargar el manifiesto del perfil. Vuelve a intentar la descarga.');
     }
     const notes = document.querySelector('#notes').value.trim();
     const tokenFraming = tokenFramingFor(packManifest.frame, profile === 'topdown_token');
-    const packageAnimations = extendCombatTimings(packManifest.animations);
-    const animationSpecs = Object.fromEntries(Object.entries(packageAnimations).map(([name, spec]) => [name, {...spec}]));
+    const packageAnimations = Object.fromEntries(Object.entries(extendCombatTimings(packManifest.animations)).map(([name, clip]) => [
+      name, { ...clip, sheet: clip.sheet.replace(/\.png$/i, '.webp') },
+    ]));
     const poses = {
       idle_step:'Usar el reposo aprobado como base. Mantener un pie plantado, levantar ligeramente el otro y volver a la misma pose.',
       idle_look:'Girar primero los ojos, después la cabeza, sostener la mirada un instante y volver al frente. Pies quietos.',
@@ -325,15 +330,13 @@
       hurt_guard:'Golpe al costado: encogerse, proteger el flanco y cargar el peso sobre la pierna opuesta. Sostener la defensa en los cuadros 4–6 y recuperar el equilibrio.',
       idle_exhausted:'Hombros caídos, cabeza baja, mano cerca del costado y respiración pesada con pausa al exhalar. Mostrar la herida por la postura; conservar paleta, facciones y punto de apoyo. Cerrar el bucle sin salto.'
     };
-    for (const [name,pose] of Object.entries(poses)) if (animationSpecs[name]) animationSpecs[name].pose = pose;
-    if (packManifest) {
-      for (const view of ['n','ne']) animationSpecs[`idle_${view}_look`].pose = 'Conservar el cuerpo de espaldas. Girar la cabeza para mirar por encima del hombro y regresar a la pose de partida.';
-      animationSpecs.idle_n_look_left.pose = 'Mirar por encima del hombro izquierdo con hombros y pies en su dirección original.';
-      for (const suffix of ['', '_n']) {
-        animationSpecs[`idle_exhausted${suffix}_pain`].pose = 'Inclinar ligeramente el torso y llevar una mano al costado. Volver al reposo fatigado.';
-        animationSpecs[`idle_exhausted${suffix}_sigh`].pose = 'Respirar hondo, soltar los hombros y volver al ritmo habitual.';
-      }
-      const combatPoses = {
+    for (const view of ['n','ne']) poses[`idle_${view}_look`] = 'Conservar el cuerpo de espaldas. Girar la cabeza para mirar por encima del hombro y regresar a la pose de partida.';
+    poses.idle_n_look_left = 'Mirar por encima del hombro izquierdo con hombros y pies en su dirección original.';
+    for (const suffix of ['', '_n']) {
+      poses[`idle_exhausted${suffix}_pain`] = 'Inclinar ligeramente el torso y llevar una mano al costado. Volver al reposo fatigado.';
+      poses[`idle_exhausted${suffix}_sigh`] = 'Respirar hondo, soltar los hombros y volver al ritmo habitual.';
+    }
+    Object.assign(poses, {
         posture_dodge:'Flexionar rodillas y mantener las manos arriba. Mirar a ambos lados en guardia, con los pies listos para impulsarse.',
         posture_dodge_back:'Saltar atrás al esquivar. Amortiguar el aterrizaje con ambas piernas y regresar a guardia.',
         posture_rage:'Fruncir el ceño, adelantar el cuerpo y apretar los puños. Mantener la respiración tensa y la postura de ataque.',
@@ -349,41 +352,34 @@
         dnd_spell_burst:'Acumular luz en las manos y abrir un sello expansivo al separarlas.',
         dnd_spell_ward:'Cruzar los antebrazos y abrir un sello protector con un arco visible delante del cuerpo.',
         dnd_spell_focus:'Formar un aro compacto entre las manos y sostener sus marcas visibles mientras se concentra.',
-      };
-      for (const name of Object.keys(animationSpecs)) {
-        const motion = name.startsWith('posture_sneak_') ? 'Caminar en cuclillas con pasos cortos y controlados. Mantener la vista de espalda al subir y la orientación del giro en las diagonales.'
-          : name.startsWith('posture_hide_') ? 'Mantenerse en cuclillas y atento en la dirección indicada. Mostrar la espalda al norte.'
-          : name.startsWith('dnd_summon_') ? 'Encender un sello junto a cada mano que conjura y conectar su energía con un círculo amplio en el suelo, centrado en el apoyo del cuerpo. Usar el color correspondiente al conjuro.'
-          : undefined;
-        const pose = combatPoses[name] ?? motion;
-        if (pose) animationSpecs[name].pose = pose;
-      }
-    }
+      'posture_sneak_*':'Caminar en cuclillas con pasos cortos y controlados. Mostrar la espalda al norte y mantener la orientación del giro en las diagonales.',
+      'posture_hide_*':'Mantenerse en cuclillas y atento en la dirección indicada. Mostrar la espalda al norte.',
+      'dnd_summon_*':'Encender un sello junto a cada mano y conectarlo con un círculo amplio en el suelo, centrado en el apoyo del cuerpo. Usar el color correspondiente al conjuro.',
+    });
     if (profile === 'topdown_token') {
-      animationSpecs.idle_look.pose = 'Girar la cabeza sobre el plano del suelo, mantener los apoyos y regresar. Expresar la mirada con el giro de la coronilla y el cuello.';
+      poses.idle_look = 'Girar la cabeza sobre el plano del suelo, mantener los apoyos y regresar. Expresar la mirada con el giro de la coronilla y el cuello.';
       for (const name of ['idle_n_look','idle_n_look_left','idle_ne_look']) {
-        animationSpecs[name].pose = 'Girar solo la cabeza hacia el lado indicado y regresarla. Mantener la orientación de la espalda y los apoyos, con la cámara vertical fija.';
+        poses[name] = 'Girar solo la cabeza hacia el lado indicado y regresarla. Mantener la orientación de la espalda y los apoyos, con la cámara vertical fija.';
       }
-      animationSpecs.posture_rage.pose = 'Ensanchar y tensar los hombros, flexionar los brazos y adelantar el peso. Comunicar la furia con la silueta bajo la cámara cenital.';
+      poses.posture_rage = 'Ensanchar y tensar los hombros, flexionar los brazos y adelantar el peso. Comunicar la furia con la silueta bajo la cámara cenital.';
     }
-    for (const [name, spec] of Object.entries(animationSpecs)) {
-      const timing = combatTimingFor(name, spec.fps);
-      if (!timing) continue;
-      spec.timing = timing;
-    }
-    const { frame, scale, viewport, textureSampling, actions, conditions, playback } = packManifest;
+    const { idleGestures, playback, $schema, ...runtimeManifest } = packManifest;
+    const { idleGestures: playbackGestures, ...playbackRules } = playback ?? {};
     const output = {
-      ...profiles[generationProfile].output,
-      animations:Object.keys(animationSpecs), animationSpecs, playback, combatGuide, tokenFraming,
-      anchor:frame.anchor, baseline:frame.baseline, scale, viewport, textureSampling, actions, conditions,
+      ...profiles[generationProfile].output, combatGuide, tokenFraming,
+      sheetLayout: 'Una hoja por ruta única del manifiesto. Orden de lectura de izquierda a derecha y de arriba abajo.',
       foundryManifest: {
-        ...packManifest, animations:packageAnimations, id, label:id,
+        ...runtimeManifest, animations:packageAnimations, id, label:id,
+        ...(profile === 'topdown_token' ? { directionalArtwork: true } : {}),
+        idleGestures:idleGestures ?? playbackGestures,
+        playback:playbackRules,
         source:{ nativeToken:packManifest.source.nativeToken, reference:'reference.webp' },
       },
+      foundryRegistryEntry: { id, label:id, status:'ready', manifest:`${id}/manifest.json` },
     };
     const request = {
-      schemaVersion:'0.2.0', characterId:id, referenceFile, identityLock, referencePreparation, notes, artDirection,
-      production:productionFor(packageAnimations), output,
+      schemaVersion:'0.3.0', characterId:id, referenceFile, identityLock, referencePreparation, notes, artDirection,
+      production:productionFor(packageAnimations, poses), output,
     };
     const blob = new Blob([JSON.stringify(request, null, 2)], {type:'application/json'}), link = document.createElement('a');
     link.href = URL.createObjectURL(blob); link.download = `${id}-sprite-request.json`; link.click(); URL.revokeObjectURL(link.href);
