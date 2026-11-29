@@ -89,7 +89,7 @@
   </section>
   <label>Rasgos que no pueden cambiar <textarea id="identity">Conservar la silueta, las proporciones, los colores, el vestuario y los accesorios presentes en la ilustración del personaje.</textarea></label>
   <details><summary>Gestos, daño y reposo según la vida</summary>
-    <p>El personaje respira en reposo y puede mirar alrededor, rascarse, acomodarse una prenda o cambiar el apoyo de los pies. Los gestos son breves y se activan tras 6–14 segundos de reposo. Por debajo del 50 % de HP, aparece el cansancio. A 0 HP se reproduce la caída.</p>
+    <p>El personaje respira en reposo y puede mirar alrededor, rascarse, acomodarse una prenda o cambiar el apoyo de los pies. Los gestos son breves y se activan tras 6–14 segundos de reposo. Por debajo del 50 % de HP, aparece el cansancio. A 0 HP se reproduce la caída. Las condiciones reproducen su reacción una vez y mantienen después su postura con movimiento mínimo.</p>
   </details>
   <label>Notas opcionales <textarea id="notes" placeholder="Dirección preferida, detalles de vestuario, personalidad visual..."></textarea></label>
   <button id="export">Descargar solicitud de generación</button>
@@ -262,7 +262,63 @@
     };
   }
 
-  function productionFor(animations, poses) {
+  const heldConditions = {
+    poisoned: ['Se encoge con una mano en el vientre.', 'Permanece encogido y respira con suavidad.'],
+    blinded: ['Se sobresalta y se cubre o protege los ojos.', 'Conserva los ojos protegidos y los pies en su sitio.'],
+    paralyzed: ['Se tensa y pierde el movimiento.', 'Permanece rígido, con la misma postura y expresión.'],
+    petrified: ['La figura y su equipo se convierten en piedra.', 'Permanece como estatua, con el color y el material de piedra.'],
+    restrained: ['Se tensa a medida que queda sujeto.', 'Conserva la sujeción visible. Solo mueve ligeramente los hombros al respirar.'],
+    charmed: ['La expresión y los hombros se relajan.', 'Mantiene la actitud encantada y un movimiento leve del rostro.'],
+    deafened: ['Reacciona y lleva una mano al oído si su anatomía lo permite.', 'Mantiene el gesto de ensordecimiento y los apoyos fijos.'],
+    frightened: ['Se sobresalta y se encoge en guardia.', 'Sostiene la guardia asustada, con un temblor o respiración muy leve.'],
+    grappled: ['Reacciona al tirón, flexiona el cuerpo y planta los pies.', 'Sostiene la tensión del agarre, con los pies plantados y movimiento leve de brazos o torso.'],
+    incapacitated: ['Pierde el control del cuerpo y se desploma o queda apoyado.', 'Permanece desplomado o apoyado, con el centro del cuerpo quieto y respiración mínima.'],
+    stunned: ['Se tambalea y se afirma en una pose aturdida.', 'Mantiene la postura aturdida, con movimiento mínimo de cabeza o torso.'],
+  };
+
+  function buildConditionClips(animations, conditions, poses) {
+    const ruleSet = { ...conditions.dnd5e };
+    const transitions = {};
+    for (const [state, [reaction, pose]] of Object.entries(heldConditions)) {
+      const rule = ruleSet[state];
+      const hold = rule?.loop;
+      const clip = animations[hold];
+      if (!clip) continue;
+      const enter = rule.enter ?? `${hold}_enter`;
+      if (!animations[enter]) {
+        animations[enter] = { ...clip, sheet:`animations/${enter}.webp`, frames:4, columns:4, fps:10, loop:false };
+      }
+      ruleSet[state] = { ...rule, enter };
+      poses[enter] = reaction + ' Hazlo una sola vez y termina en la pose sostenida de la condición.';
+      const still = state === 'paralyzed' || state === 'petrified';
+      const frames = still ? 1 : 6;
+      animations[hold] = { ...clip, frames, columns:frames, fps:still ? 1 : 5, loop:true };
+      poses[hold] = pose + ' El primer cuadro coincide con el último de la entrada. Mantén apoyo, encuadre y escala.';
+      transitions[state] = { enter, hold };
+    }
+    if (ruleSet.prone?.enter && ruleSet.prone?.loop) {
+      transitions.prone = { enter:ruleSet.prone.enter, hold:ruleSet.prone.loop };
+    }
+    for (const name of ['condition_prone', ...ruleSet.unconscious?.variants ?? [], 'posture_dodge', 'posture_rage']) {
+      const clip = animations[name];
+      if (clip) {
+        const frames = Math.min(6, clip.frames);
+        animations[name] = { ...clip, frames, columns:frames, fps:5, loop:true };
+      }
+    }
+    Object.assign(poses,{
+      condition_prone:'Mantén al personaje tumbado desde el primer cuadro, igual al final del tropiezo. Solo respiración leve. No vuelve a ponerse de pie en el bucle.',
+      condition_prone_look:'Desde la postura tumbada, gira apenas la cabeza y vuelve a la misma pose. Conserva cuerpo y pies en el suelo.',
+      condition_restrained_pull:'Haz un forcejeo leve de hombros o brazos, con los mismos apoyos y la sujeción visible. Empieza y termina en la postura restringida.',
+      'condition_down_*':'Mantén al personaje inconsciente y apoyado en el suelo durante todo el bucle. Conserva la variante y limita el movimiento a respiración mínima.',
+      'posture_hide_*':'Mantén la postura agachada y quieta en la dirección indicada. Muestra la espalda al norte.',
+    });
+    poses.posture_dodge += ' Mantén la guardia con desplazamiento mínimo. El salto pertenece a posture_dodge_back.';
+    poses.posture_rage += ' Mantén esa postura con respiración o tensión mínima, sin repetir el gesto de entrada.';
+    return { conditions:{ ...conditions, dnd5e:ruleSet }, transitions };
+  }
+
+  function productionFor(animations, poses, conditionTransitions) {
     const canonicalSheets = new Map();
     const sharedSheets = {};
     for (const [name, { sheet, frames, columns = frames, fps, loop }] of Object.entries(animations)) {
@@ -274,6 +330,7 @@
     return {
       animationSource: 'output.foundryManifest.animations',
       frameStrategy: 'distinct-poses',
+      conditionTransitions,
       poses,
       sharedSheets,
       derivedFrames: {
@@ -284,6 +341,7 @@
         'Fija una pose maestra con artDirection, identityLock, notes y output.tokenFraming. Reutilízala como referencia visual durante toda la producción.',
         'Genera una vez cada hoja de animationSource. Usa production.poses para las indicaciones de dibujo. Dibuja los cuadros y los apoyos sucesivos a los FPS indicados. Usa cada cuadro para avanzar el movimiento. Permite sostener brevemente la pose solo donde lo pida la acción. Trabaja por familias y corrige solo los cuadros defectuosos.',
         'Usa el mismo archivo para cada alias de sharedSheets. Extrae down del último cuadro de fall; úsalo también para empezar rise y termina rise con el primer cuadro de idle. Conserva las tres variantes animadas de inconsciencia.',
+        'Para cada par de conditionTransitions, reproduce la entrada una vez y mantén después el bucle de la condición. Comparte el último cuadro de la entrada y el primero de la postura. Preserva los apoyos y limita el movimiento del bucle a lo indicado en production.poses.',
         'Usa output.combatGuide para los sellos y las fases de combate. Ensambla con las columnas y los nombres exactos del manifiesto, valida tamaño y transparencia y guarda el primer cuadro de idle como native-idle.webp.',
         'Copia output.foundryManifest como packs/<id>/manifest.json y agrega output.foundryRegistryEntry a packs/index.json sin reemplazar los demás personajes.',
       ],
@@ -355,13 +413,14 @@
       }
       poses.posture_rage = 'Ensanchar y tensar los hombros, flexionar los brazos y adelantar el peso. Comunicar la furia con la silueta bajo la cámara cenital.';
     }
-    const { idleGestures, playback, $schema, ...runtimeManifest } = packManifest;
+    const { idleGestures, playback, conditions, $schema, ...runtimeManifest } = packManifest;
+    const held = buildConditionClips(packageAnimations, conditions, poses);
     const { idleGestures: playbackGestures, ...playbackRules } = playback ?? {};
     const output = {
       ...profiles[generationProfile].output, combatGuide, tokenFraming,
       sheetLayout: 'Una hoja por ruta única del manifiesto. Orden de lectura de izquierda a derecha y de arriba abajo.',
       foundryManifest: {
-        ...runtimeManifest, animations:packageAnimations, id, label:id,
+        ...runtimeManifest, animations:packageAnimations, conditions:held.conditions, id, label:id,
         ...(profile === 'topdown_token' ? { directionalArtwork: true } : {}),
         idleGestures:idleGestures ?? playbackGestures,
         playback:playbackRules,
@@ -371,7 +430,7 @@
     };
     const request = {
       schemaVersion:'0.3.0', characterId:id, referenceFile, identityLock, referencePreparation, notes, artDirection,
-      production:productionFor(packageAnimations, poses), output,
+      production:productionFor(packageAnimations, poses, held.transitions), output,
     };
     const blob = new Blob([JSON.stringify(request, null, 2)], {type:'application/json'}), link = document.createElement('a');
     link.href = URL.createObjectURL(blob); link.download = `${id}-sprite-request.json`; link.click(); URL.revokeObjectURL(link.href);
