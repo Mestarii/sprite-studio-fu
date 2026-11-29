@@ -89,7 +89,7 @@
   </section>
   <label>Rasgos que no pueden cambiar <textarea id="identity">Conservar la silueta, las proporciones, los colores, el vestuario y los accesorios presentes en la ilustración del personaje.</textarea></label>
   <details><summary>Gestos, daño y reposo según la vida</summary>
-    <p>El personaje respira en reposo y puede mirar alrededor, rascarse, acomodarse una prenda o cambiar el apoyo de los pies. En HD y T-DT, los gestos duran de 2 a 2,5 segundos y se activan tras 6–14 segundos de reposo. Por debajo del 50 % de HP, aparece el cansancio. A 0 HP se reproduce la caída.</p>
+    <p>El personaje respira en reposo y puede mirar alrededor, rascarse, acomodarse una prenda o cambiar el apoyo de los pies. Los gestos son breves y se activan tras 6–14 segundos de reposo. Por debajo del 50 % de HP, aparece el cansancio. A 0 HP se reproduce la caída.</p>
   </details>
   <label>Notas opcionales <textarea id="notes" placeholder="Dirección preferida, detalles de vestuario, personalidad visual..."></textarea></label>
   <button id="export">Descargar solicitud de generación</button>
@@ -253,22 +253,13 @@
       instruction: `Encuadra para Foundry a escala de imagen 1, con una huella de 1×1 casilla como referencia. En el primer cuadro de reposo, mide ${measure} sobre el alfa del personaje (alfa ≥ 32 de 255, sin contar sombras, auras ni efectos externos). Debe ocupar aproximadamente el 92 % del cuadro, unos ${target} px de ${dimension} px, con un rango del 90 % al 94 %. ${alignment} Aprueba esa pose a tamaño de tablero y usa su escala corporal en todos los cuadros, incluidas carrera, sigilo, combate, fatiga, caída y recuperación. Al agacharse o tumbarse cambia la silueta por la postura, sin estirarla para recuperar altura. Deja ${minTransparentMarginPx} px transparentes hasta cada borde y mantén extremidades, equipo y efectos dentro del cuadro. Exporta native-idle.webp a partir del primer cuadro de reposo con el mismo encuadre y comprueba las hojas terminadas antes de entregar el paquete. Mantén scale en el valor del manifiesto y deja que Foundry aplique las dimensiones reales del token.`,
     };
   }
-  function combatTimingFor(name, fps) {
-    const kind = /^dnd_(melee|weapon)_/.test(name) ? 'attack'
-      : name.startsWith('dnd_summon_') ? 'summon'
-      : /^dnd_(cast|spell)_/.test(name) ? 'spell' : undefined;
-    if (!kind) return undefined;
-    const addedFrames = Math.round({ attack:1.25, spell:1.5, summon:1.75 }[kind] * fps);
-    return { kind, addedFrames, addedSeconds:addedFrames / fps };
-  }
-
-  function extendCombatTimings(animations) {
-    return Object.fromEntries(Object.entries(animations).map(([name, clip]) => {
-      const addedFrames = combatTimingFor(name, clip.fps)?.addedFrames;
-      return [name, addedFrames ? {
-        ...clip, frames:clip.frames + addedFrames, columns:Math.min(clip.columns ?? clip.frames, 8)
-      } : clip];
-    }));
+  function compactAnimation(name, clip) {
+    const compact = name.startsWith('idle') || name.startsWith('condition_') || name === 'posture_rage';
+    const frames = compact ? Math.min(clip.frames, 8) : clip.frames;
+    return { ...clip, frames,
+      ...(clip.columns != null || frames !== clip.frames ? { columns:Math.min(clip.columns ?? frames, frames) } : {}),
+      sheet:clip.sheet.replace(/\.png$/i, '.webp'),
+    };
   }
 
   function productionFor(animations, poses) {
@@ -282,6 +273,7 @@
     }
     return {
       animationSource: 'output.foundryManifest.animations',
+      frameStrategy: 'distinct-poses',
       poses,
       sharedSheets,
       derivedFrames: {
@@ -290,7 +282,7 @@
       steps: [
         'Usa la ilustración del usuario como fuente del personaje. Aplica referencePreparation una vez y solo cuando la imagen lo requiera.',
         'Fija una pose maestra con artDirection, identityLock, notes y output.tokenFraming. Reutilízala como referencia visual durante toda la producción.',
-        'Genera una vez cada hoja de animationSource. Usa production.poses para las indicaciones de dibujo. Respeta todos los fotogramas, FPS y poses; trabaja por familias, guarda las hojas aprobadas y corrige solo los cuadros defectuosos.',
+        'Genera una vez cada hoja de animationSource. Usa production.poses para las indicaciones de dibujo. Dibuja los cuadros y los apoyos sucesivos a los FPS indicados. Usa cada cuadro para avanzar el movimiento. Permite sostener brevemente la pose solo donde lo pida la acción. Trabaja por familias y corrige solo los cuadros defectuosos.',
         'Usa el mismo archivo para cada alias de sharedSheets. Extrae down del último cuadro de fall; úsalo también para empezar rise y termina rise con el primer cuadro de idle. Conserva las tres variantes animadas de inconsciencia.',
         'Usa output.combatGuide para los sellos y las fases de combate. Ensambla con las columnas y los nombres exactos del manifiesto, valida tamaño y transparencia y guarda el primer cuadro de idle como native-idle.webp.',
         'Copia output.foundryManifest como packs/<id>/manifest.json y agrega output.foundryRegistryEntry a packs/index.json sin reemplazar los demás personajes.',
@@ -298,7 +290,7 @@
     };
   }
 
-  const combatGuide = 'Conserva las seis familias de magia del manifiesto y las cuatro variantes de lanzamiento a distancia. Da más tiempo a la preparación y recuperación de los ataques, con un impacto rápido. En los hechizos, dibuja cómo la luz se acumula en las manos o antebrazos y forma un sello en la dirección del gesto. Mantén el aro legible durante la canalización con un contorno luminoso, marcas gruesas y contraste sobre la cuadrícula. En invocaciones, conecta los sellos de las manos con un círculo de suelo. Integra los sellos en la hoja transparente y conserva el acabado y la perspectiva del perfil en todos los cuadros.';
+  const combatGuide = 'Conserva las seis familias de magia del manifiesto y las cuatro variantes de lanzamiento a distancia. Usa los tiempos base del manifiesto. Dibuja una anticipación corta, un impacto claro y un regreso directo a guardia. Distribuye el movimiento entre los cuadros del manifiesto y evita rellenar la hoja con repeticiones de la misma pose. En los hechizos, dibuja cómo la luz se acumula en las manos o antebrazos y forma un sello en la dirección del gesto. Mantén el aro legible durante la canalización con un contorno luminoso, marcas gruesas y contraste sobre la cuadrícula. En invocaciones, conecta los sellos de las manos con un círculo de suelo. Integra los sellos en la hoja transparente y conserva el acabado y la perspectiva del perfil en todos los cuadros.';
   const demoSelector = mountSpriteDemos();
   document.querySelector('#export').onclick = async () => {
     const id = document.querySelector('#id').value.trim();
@@ -318,8 +310,8 @@
     }
     const notes = document.querySelector('#notes').value.trim();
     const tokenFraming = tokenFramingFor(packManifest.frame, profile === 'topdown_token');
-    const packageAnimations = Object.fromEntries(Object.entries(extendCombatTimings(packManifest.animations)).map(([name, clip]) => [
-      name, { ...clip, sheet: clip.sheet.replace(/\.png$/i, '.webp') },
+    const packageAnimations = Object.fromEntries(Object.entries(packManifest.animations).map(([name, clip]) => [
+      name, compactAnimation(name, clip),
     ]));
     const poses = {
       idle_step:'Usar el reposo aprobado como base. Mantener un pie plantado, levantar ligeramente el otro y volver a la misma pose.',
