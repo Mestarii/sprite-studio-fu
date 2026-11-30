@@ -14,7 +14,7 @@
   .field-hint { display:block; color:#b9b6c0; margin-top:.4rem; }
   .reference-options { margin-top:.75rem; }
   .reference-options label { margin-top:.55rem; }
-  .reference-options input[type=checkbox] { width:auto; margin:0 .4rem 0 0; }
+  input[type=checkbox] { width:auto; margin:0 .4rem 0 0; }
   .reference-options button { width:auto; }
   .examples { margin-top:1.5rem; padding-top:1rem; border-top:1px solid #72569a; }
   .example-buttons { display:flex; gap:.6rem; flex-wrap:wrap; margin:.7rem 0; }
@@ -91,6 +91,8 @@
   <details><summary>Gestos, daño y reposo según la vida</summary>
     <p>El personaje respira en reposo y puede mirar alrededor, rascarse, acomodarse una prenda o cambiar el apoyo de los pies. Los gestos son breves y se activan tras 6–14 segundos de reposo. Por debajo del 50 % de HP, aparece el cansancio. A 0 HP se reproduce la caída. Las condiciones reproducen su reacción una vez y mantienen después su postura con movimiento mínimo.</p>
   </details>
+  <label><input id="basic-magic" type="checkbox" aria-describedby="basic-magic-hint"> Solo un gesto de magia</label>
+  <small id="basic-magic-hint" class="field-hint">Marca esta opción si el personaje casi nunca usa magia. Se genera un gesto general para cualquier conjuro y se omiten los círculos y las variantes mágicas.</small>
   <label>Notas opcionales <textarea id="notes" placeholder="Dirección preferida, detalles de vestuario, personalidad visual..."></textarea></label>
   <button id="export">Descargar solicitud de generación</button>
   <small>La descarga contiene la solicitud JSON. Para producir los sprites, entrega también la ilustración de referencia al generador.</small>
@@ -167,10 +169,10 @@
       artDirection: {
         profile: 'fabula-pixel-discreto-v1',
         finish: 'Pixel art 2D de cuerpo entero con cámara lateral a la altura del pecho. Usar el reposo de Javlight como referencia de textura. Dibujar en la cuadrícula de 96×96 con píxeles visibles, contornos escalonados y grupos de sombra y luz bien separados. Conservar detalles selectivos en cara, pelo, ropa y accesorios. Evitar suavizado, desenfoque, degradados HD, interpolación entre poses y tramado automático.',
-        palette: 'Aprobar primero la pose de reposo del personaje y usarla para fijar hasta 96 colores del cuerpo. Mantener los mismos tonos de piel, pelo, tela, metales y luces en cada pose. Reservar la paleta de efectos para conjuros y condiciones que requieran su propio color.',
+        palette: 'Aprobar primero la pose de reposo del personaje y usarla para fijar hasta 96 colores del cuerpo. Mantener los mismos tonos de piel, pelo, tela y metales en cada pose.',
         identity: 'La imagen del personaje define rostro, cabello, cuerpo, vestuario y equipo.',
         framing: 'Cuadros de 96×96 con alfa real, ancla centrada y apoyo habitual en Y=91. Mantener la cámara a la misma altura al girar de frente, de perfil o de espaldas.',
-        motion: 'Dibujar reposos, ocho sentidos de carrera, sigilo, combate y condiciones con poses 2D completas. Dibujar los apoyos alternos sin invertir el cabello ni las cintas de un cuadro al siguiente. Mostrar la espalda al correr o moverse en sigilo hacia el norte. Ubicar los círculos de conjuro al nivel de las manos o del suelo, según la acción.',
+        motion: 'Dibujar reposos, ocho sentidos de carrera, sigilo, combate y condiciones con poses 2D completas. Dibujar los apoyos alternos sin invertir el cabello ni las cintas de un cuadro al siguiente. Mostrar la espalda al correr o moverse en sigilo hacia el norte.',
         anatomy: {
           method: 'Marcar cabeza, hombros, codos, manos, torso, cadera, rodillas y pies. Dibujar primero las siluetas de cada apoyo y luego la ropa.',
           validation: 'Comprobar que cada brazo y mano acompaña a su hombro al cambiar de pose. Cada pie sale de una sola pierna y conserva un apoyo legible.',
@@ -183,7 +185,7 @@
       artDirection: {
         profile: 'fabula-top-down-token-pixel-v1',
         finish: 'Pixel art cenital 3/4 con píxeles discretos y visibles, como en el reposo de Lory. Agrupar tonos cercanos en bloques pequeños, conservar gradaciones cortas en pelo, tela y alas, y mantener contraste moderado. Evitar el desenfoque, la interpolación y el tramado automático.',
-        palette: 'Aprobar primero la pose de reposo del personaje. Fijar hasta 112 colores del cuerpo a partir de esa pose y conservarlos en reposo, carrera, combate y gestos. Dar a los efectos de condición o magia su propia paleta cuando corresponda.',
+        palette: 'Aprobar primero la pose de reposo del personaje. Fijar hasta 112 colores del cuerpo a partir de esa pose y conservarlos en reposo, carrera, combate y gestos.',
         identity: 'La ilustración original del personaje define rostro, cabello, cuerpo, colores, vestuario, equipo y rasgos como las alas. La muestra pixelada de Lory define el acabado.',
         framing: 'Cuadros de 96×96 con transparencia WebP sin pérdida, cámara cenital 3/4 y línea base en Y=91. Aplicar el agrupado de color en una cuadrícula lógica de 64×64 sin mover el contorno, las articulaciones ni el apoyo de los pies en el cuadro final.',
         motion: 'Dibujar poses completas para reposo, movimiento en ocho sentidos, fatiga, daño, condiciones, combate y conjuros. Para sigilo, bajar la postura y alternar el pie de apoyo. Mostrar la espalda al ir al norte. Mantener gestos de reposo tras 6–14 segundos de quietud.',
@@ -207,7 +209,7 @@
           landmarks: ['cabeza','hombros','codos','manos','torso','cadera','rodillas','pies'],
           validation: 'Una silueta completa por cuadro. Conservar la cantidad de extremidades y la conexión hombro–codo–mano y cadera–rodilla–pie. Seguir cada brazo desde su hombro hasta la mano en cada cuadro. Cuando una mano sube, redibujar la zona que ocupaba para que solo quede la otra mano abajo.',
         },
-        motion: 'Preparar carrera en ocho sentidos y mostrar la espalda al correr hacia el norte. Crear reposo direccional con respiración y pies apoyados. Construir cada gesto con poses completas y sucesivas de anticipación, acción y regreso. Evitar interpolación óptica, fundidos entre poses o superposición de extremidades. Reproducir gestos tras 6–14 s de quietud, incluidos gestos de espalda y de fatiga. Crear las posturas, los movimientos sigilosos, las reacciones a condiciones y los gestos de combate descritos en el manifiesto. Animar los ataques con el cuerpo del personaje. En los conjuros usar los círculos arcanos indicados por el tipo de lanzamiento.',
+        motion: 'Preparar carrera en ocho sentidos y mostrar la espalda al correr hacia el norte. Crear reposo direccional con respiración y pies apoyados. Construir cada gesto con poses completas y sucesivas de anticipación, acción y regreso. Evitar interpolación óptica, fundidos entre poses o superposición de extremidades. Reproducir gestos tras 6–14 s de quietud, incluidos gestos de espalda y de fatiga. Crear las posturas, los movimientos sigilosos, las reacciones a condiciones y los gestos de combate descritos en el manifiesto. Animar los ataques con el cuerpo del personaje.',
         review: 'Revisar cuadro a cuadro y a escala del tablero. Comprobar anatomía, anclaje, silueta, luz y detalle. Aplicar la compresión WebP indicada a las hojas completas.'
       },
       output: { imageFormat:'webp', transparent:true, webp:{quality:89,alpha:true} }
@@ -218,7 +220,7 @@
         profile: 'fabula-top-down-token-tdt-v1',
         camera: { projection:'orthographic', elevationDegrees:90, pitchFromVerticalDegrees:0, lockAcrossFrames:true },
         finish: 'Ilustración 2D para tablero, vista desde directamente arriba a 90° respecto al suelo, con proyección ortográfica fija. Usar tinta limpia, sombras pintadas, contornos legibles e iluminación uniforme. Mantener la nitidez con detalle selectivo, como en la muestra del troll.',
-        palette: 'Fijar color, contraste y brillo en la pose maestra. Mantener los mismos tonos de piel, pelo, vestuario y equipo cuando el cuerpo gira o se mueve. Reservar el color de los efectos para las animaciones que lo requieran.',
+        palette: 'Fijar color, contraste y brillo en la pose maestra. Mantener los mismos tonos de piel, pelo, vestuario y equipo cuando el cuerpo gira o se mueve.',
         identity: 'Usar la ilustración aportada para definir anatomía, piel, vestuario y equipo. La muestra del troll solo fija el acabado y la cámara. Preservar la mano que sostiene el equipo y el lado de cada accesorio asimétrico entre direcciones.',
         framing: 'Cámara fija sobre la coronilla y los hombros, sin horizonte ni inclinación oblicua. Mantener el centro del cuerpo sobre el ancla del token y dejar margen transparente para los extremos de cada pose. Mostrar las partes del cuerpo que se ven por proyección: la cabeza y los hombros pueden ocultar el rostro, el pecho y las piernas al estar de pie. En el suelo, dejar visible la anatomía que corresponda a la postura caída con la misma cámara.',
         anatomy: {
@@ -226,7 +228,7 @@
           landmarks: ['cabeza','hombros','codos','manos','torso','cadera','rodillas','pies'],
           validation: 'Comprobar que cada brazo y pierna sigue conectado, que cada mano o pie aparece una sola vez y que la silueta conserva escala y volumen sin deformaciones.',
         },
-        motion: 'Usar el repertorio completo del manifiesto: reposo y gestos por dirección, ocho direcciones de carrera y sigilo, fatiga, daño, caída, inconsciencia, recuperación, posturas, ataques, magia y condiciones. Girar al personaje sobre el plano del suelo. Hacer legible la intención con hombros, brazos, apoyos y cambios de peso cuando el rostro quede oculto. Mantener un intervalo aleatorio de 6 a 14 segundos para los gestos de reposo. Dibujar los círculos de suelo alrededor del ancla y los de manos en la dirección de lanzamiento.',
+        motion: 'Usar el repertorio del manifiesto: reposo y gestos por dirección, ocho direcciones de carrera y sigilo, fatiga, daño, caída, inconsciencia, recuperación, posturas, ataques, magia y condiciones. Girar al personaje sobre el plano del suelo. Hacer legible la intención con hombros, brazos, apoyos y cambios de peso cuando el rostro quede oculto. Mantener un intervalo aleatorio de 6 a 14 segundos para los gestos de reposo.',
         review: 'Comparar la pose maestra y todos los cuadros a escala de tablero. Verificar la cámara fija, los giros en las ocho direcciones, la continuidad de caída y levantarse, la claridad de las siluetas y el margen transparente.',
       }
     }
@@ -265,9 +267,15 @@
   const heldConditions = {
     poisoned: ['Se encoge con una mano en el vientre.', 'Permanece encogido y respira con suavidad.'],
     blinded: ['Se sobresalta y se cubre o protege los ojos.', 'Conserva los ojos protegidos y los pies en su sitio.'],
-    paralyzed: ['Se tensa y pierde el movimiento.', 'Permanece rígido, con la misma postura y expresión.'],
+    paralyzed: [
+      'Se tensa y pierde el movimiento. Aparecen pocos rayos amarillos finos y legibles por fuera del cuerpo, cerca de la silueta, sin cubrir el rostro o las manos.',
+      'Permanece rígido con la misma postura y expresión. Conserva visibles los rayos amarillos externos del final de la entrada, sin destellos, halo ni luz sobre el cuerpo.',
+    ],
     petrified: ['La figura y su equipo se convierten en piedra.', 'Permanece como estatua, con el color y el material de piedra.'],
-    restrained: ['Se tensa a medida que queda sujeto.', 'Conserva la sujeción visible. Solo mueve ligeramente los hombros al respirar.'],
+    restrained: [
+      'Contrae el torso, acerca los codos al cuerpo y planta los pies al sentir una resistencia imaginaria. La restricción se comunica con la postura y un temblor breve.',
+      'Mantiene brazos y torso tensos, con los pies fijos y apenas un temblor en hombros o antebrazos. Simula la restricción sin sogas, cadenas, ataduras ni objetos añadidos.',
+    ],
     charmed: ['La expresión y los hombros se relajan.', 'Mantiene la actitud encantada y un movimiento leve del rostro.'],
     deafened: ['Reacciona y lleva una mano al oído si su anatomía lo permite.', 'Mantiene el gesto de ensordecimiento y los apoyos fijos.'],
     frightened: ['Se sobresalta y se encoge en guardia.', 'Sostiene la guardia asustada, con un temblor o respiración muy leve.'],
@@ -309,7 +317,7 @@
     Object.assign(poses,{
       condition_prone:'Mantén al personaje tumbado desde el primer cuadro, igual al final del tropiezo. Solo respiración leve. No vuelve a ponerse de pie en el bucle.',
       condition_prone_look:'Desde la postura tumbada, gira apenas la cabeza y vuelve a la misma pose. Conserva cuerpo y pies en el suelo.',
-      condition_restrained_pull:'Haz un forcejeo leve de hombros o brazos, con los mismos apoyos y la sujeción visible. Empieza y termina en la postura restringida.',
+      condition_restrained_pull:'Intenta separar un codo o girar un hombro unos centímetros contra una resistencia imaginaria. Conserva los pies en su sitio y regresa a la postura restringida. El gesto se dibuja solo con el cuerpo, sin sogas, cadenas ni ataduras.',
       'condition_down_*':'Mantén al personaje inconsciente y apoyado en el suelo durante todo el bucle. Conserva la variante y limita el movimiento a respiración mínima.',
       'posture_hide_*':'Mantén la postura agachada y quieta en la dirección indicada. Muestra la espalda al norte.',
     });
@@ -338,28 +346,38 @@
       },
       steps: [
         'Usa la ilustración del usuario como fuente del personaje. Aplica referencePreparation una vez y solo cuando la imagen lo requiera.',
-        'Fija una pose maestra con artDirection, identityLock, notes y output.tokenFraming. Reutilízala como referencia visual durante toda la producción.',
-        'Genera una vez cada hoja de animationSource. Usa production.poses para las indicaciones de dibujo. Dibuja los cuadros y los apoyos sucesivos a los FPS indicados. Usa cada cuadro para avanzar el movimiento. Permite sostener brevemente la pose solo donde lo pida la acción. Trabaja por familias y corrige solo los cuadros defectuosos.',
+        'Aprueba una sola pose maestra con artDirection, identityLock, notes y output.tokenFraming. Usa esa imagen como referencia en toda la producción, con la misma cámara, escala, paleta, luz y proporciones.',
+        'Genera cada ruta de animationSource una sola vez. Trabaja en lotes por familia: reposo y movimiento, daño y caída, condiciones y posturas, y combate. Genera juntos la entrada y el bucle de una condición. Respeta los FPS y dibuja apoyos sucesivos para que cada cuadro avance la acción donde corresponda. Conserva las hojas aprobadas y corrige solo los cuadros defectuosos.',
         'Usa el mismo archivo para cada alias de sharedSheets. Extrae down del último cuadro de fall; úsalo también para empezar rise y termina rise con el primer cuadro de idle. Conserva las tres variantes animadas de inconsciencia.',
         'Para cada par de conditionTransitions, reproduce la entrada una vez y mantén después el bucle de la condición. Comparte el último cuadro de la entrada y el primero de la postura. Preserva los apoyos y limita el movimiento del bucle a lo indicado en production.poses.',
-        'Usa output.combatGuide para los sellos y las fases de combate. Ensambla con las columnas y los nombres exactos del manifiesto, valida tamaño y transparencia y guarda el primer cuadro de idle como native-idle.webp.',
+        'Usa output.combatGuide para el combate. Ensambla y comprueba cada lote con herramientas de imagen: columnas, dimensiones, alfa y márgenes. Usa los nombres del manifiesto y extrae native-idle.webp del primer cuadro de idle.',
         'Copia output.foundryManifest como packs/<id>/manifest.json y agrega output.foundryRegistryEntry a packs/index.json sin reemplazar los demás personajes.',
       ],
     };
   }
 
-  const combatGuide = 'Conserva las seis familias de magia del manifiesto y las cuatro variantes de lanzamiento a distancia. Usa los tiempos base del manifiesto. Dibuja una anticipación corta, un impacto claro y un regreso directo a guardia. Distribuye el movimiento entre los cuadros del manifiesto y evita rellenar la hoja con repeticiones de la misma pose. En los hechizos, dibuja cómo la luz se acumula en las manos o antebrazos y forma un sello en la dirección del gesto. Mantén el aro legible durante la canalización con un contorno luminoso, marcas gruesas y contraste sobre la cuadrícula. En invocaciones, conecta los sellos de las manos con un círculo de suelo. Integra los sellos en la hoja transparente y conserva el acabado y la perspectiva del perfil en todos los cuadros.';
+  const generalSpell = 'dnd_spell_focus';
+  const basicSpellPose = 'Acerca las manos en señal de concentración, extiende una palma con un gesto breve de lanzamiento y vuelve a guardia. Expresa la acción con el cuerpo, sin círculos, destellos, partículas ni objetos extra.';
+  const combatMotion = 'Usa los tiempos y cuadros del manifiesto. Dibuja una anticipación corta, un impacto claro y un regreso directo a guardia, con peso y apoyos naturales.';
+  const fullSpellGuide = 'Conserva todas las variantes de conjuro declaradas. Dibuja los sellos junto a las manos o antebrazos, en la dirección del gesto. Mantén los aros legibles con trazos definidos y opacidad estable. En invocaciones, conecta los sellos de manos con el círculo de suelo en la perspectiva del perfil. El color del sello queda dentro de sus trazos y nunca cambia la luz del cuerpo.';
+  const visualContinuity = {
+    lighting: 'Toma la pose maestra de reposo como referencia fija de dirección de luz, brillo, contraste y saturación. Redibuja las sombras de la pose con la misma luz y paleta. Evita parpadeos, flashes, halos, estelas de velocidad, brillos de impacto y cambios de exposición en reposo, carrera, sigilo, esquivas, daño y ataques físicos.',
+    motion: 'Haz legible la acción con apoyos, articulaciones y cambios de peso. Mantén cámara, escala corporal, rasgos, vestuario y ancla. Conserva el tamaño de cuadro, los FPS y los fotogramas del manifiesto. En pixel art, conserva también el tamaño de los píxeles.',
+    conditions: 'Interpreta las condiciones con postura, respiración y expresión, usando únicamente el personaje y su equipo original. La parálisis es la única condición con un efecto externo: pocos rayos amarillos visibles y contenidos. Pueden cambiar los materiales propios del cuerpo cuando la condición lo exija, como el acabado de piedra al petrificarse.',
+    review: 'Reproduce cada bucle y sus transiciones a tamaño de token. Compara con la pose maestra y corrige solo los cuadros que cambien de brillo, pierdan un apoyo, recorten la silueta o rompan la continuidad.',
+  };
   const demoSelector = mountSpriteDemos();
   document.querySelector('#export').onclick = async () => {
     const id = document.querySelector('#id').value.trim();
     if (!/^[a-z0-9_]+$/.test(id)) return alert('Usa minúsculas, números y guion bajo en el identificador.');
     const { profile, stillUrl } = demoSelector.selection;
+    const basicMagic = document.querySelector('#basic-magic').checked;
     const referenceFile = reference.files[0]?.name ?? null;
     const identityLock = document.querySelector('#identity').value.trim();
     const referencePreparation = buildReferencePreparation(identityLock);
     const selectedProfile = profiles[profile];
     const generationProfile = selectedProfile.generationProfile ?? profile;
-    const artDirection = { ...selectedProfile.artDirection, styleSample: { src: stillUrl } };
+    const artDirection = { ...selectedProfile.artDirection, visualContinuity, styleSample: { src: stillUrl } };
     let packManifest;
     try {
       packManifest = await loadProfileManifest(profile === 'topdown_token' ? 'topdown_token_generation' : generationProfile);
@@ -368,9 +386,13 @@
     }
     const notes = document.querySelector('#notes').value.trim();
     const tokenFraming = tokenFramingFor(packManifest.frame, profile === 'topdown_token');
-    const packageAnimations = Object.fromEntries(Object.entries(packManifest.animations).map(([name, clip]) => [
-      name, compactAnimation(name, clip),
-    ]));
+    const { idleGestures, playback, conditions, actions, animations, $schema, ...runtimeManifest } = packManifest;
+    const spellClipsToOmit = new Set(basicMagic
+      ? actions.dnd5e.spell.map(variant => variant.animation).filter(name => name !== generalSpell)
+      : []);
+    const packageAnimations = Object.fromEntries(Object.entries(animations)
+      .filter(([name]) => !spellClipsToOmit.has(name))
+      .map(([name, clip]) => [name, compactAnimation(name, clip)]));
     const poses = {
       idle_step:'Usar el reposo aprobado como base. Mantener un pie plantado, levantar ligeramente el otro y volver a la misma pose.',
       idle_look:'Girar primero los ojos, después la cabeza, sostener la mirada un instante y volver al frente. Pies quietos.',
@@ -390,7 +412,6 @@
         posture_dodge:'Flexionar rodillas y mantener las manos arriba. Mirar a ambos lados en guardia, con los pies listos para impulsarse.',
         posture_dodge_back:'Saltar atrás al esquivar. Amortiguar el aterrizaje con ambas piernas y regresar a guardia.',
         posture_rage:'Fruncir el ceño, adelantar el cuerpo y apretar los puños. Mantener la respiración tensa y la postura de ataque.',
-        condition_grappled:'Inclinar el cuerpo como si lo jalaran. Apoyar los pies y tirar en dirección opuesta con brazos y torso.',
         dnd_weapon_light:'Golpe directo y rápido con el brazo. Recuperar la postura con un paso corto.',
         dnd_weapon_heavy:'Anticipar con todo el cuerpo, descargar el gesto con firmeza y recuperar el equilibrio.',
         dnd_weapon_finesse:'Desplazar el peso con precisión y marcar un gesto rápido de muñeca y antebrazo.',
@@ -406,6 +427,11 @@
       'posture_hide_*':'Mantenerse en cuclillas y atento en la dirección indicada. Mostrar la espalda al norte.',
       'dnd_summon_*':'Encender un sello junto a cada mano y conectarlo con un círculo amplio en el suelo, centrado en el apoyo del cuerpo. Usar el color correspondiente al conjuro.',
     });
+    if (basicMagic) {
+      for (const name of spellClipsToOmit) delete poses[name];
+      delete poses['dnd_summon_*'];
+      poses[generalSpell] = basicSpellPose;
+    }
     if (profile === 'topdown_token') {
       poses.idle_look = 'Girar la cabeza sobre el plano del suelo, mantener los apoyos y regresar. Expresar la mirada con el giro de la coronilla y el cuello.';
       for (const name of ['idle_n_look','idle_n_look_left','idle_ne_look']) {
@@ -413,14 +439,19 @@
       }
       poses.posture_rage = 'Ensanchar y tensar los hombros, flexionar los brazos y adelantar el peso. Comunicar la furia con la silueta bajo la cámara cenital.';
     }
-    const { idleGestures, playback, conditions, $schema, ...runtimeManifest } = packManifest;
     const held = buildConditionClips(packageAnimations, conditions, poses);
     const { idleGestures: playbackGestures, ...playbackRules } = playback ?? {};
     const output = {
-      ...profiles[generationProfile].output, combatGuide, tokenFraming,
+      ...profiles[generationProfile].output, tokenFraming,
+      combatGuide: combatMotion + ' ' + (basicMagic
+        ? 'Usa el mismo gesto general para todos los conjuros, como indica production.poses.'
+        : fullSpellGuide),
       sheetLayout: 'Una hoja por ruta única del manifiesto. Orden de lectura de izquierda a derecha y de arriba abajo.',
       foundryManifest: {
         ...runtimeManifest, animations:packageAnimations, conditions:held.conditions, id, label:id,
+        actions: basicMagic ? { ...actions, dnd5e:{ ...actions.dnd5e,
+          spell:[{ animation:generalSpell, label:'Conjuro general', style:'focus' }],
+        } } : actions,
         ...(profile === 'topdown_token' ? { directionalArtwork: true } : {}),
         idleGestures:idleGestures ?? playbackGestures,
         playback:playbackRules,
@@ -436,4 +467,3 @@
     link.href = URL.createObjectURL(blob); link.download = `${id}-sprite-request.json`; link.click(); URL.revokeObjectURL(link.href);
   };
 </script>
-
