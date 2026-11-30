@@ -182,20 +182,6 @@ function mountSpriteDemos() {
     }));
   }
 
-  function combatFrameAt(index, count, timing) {
-    const ratios = timing.kind === 'attack' ? [.24, .78] : [.25, .5, .78];
-    const portions = timing.kind === 'attack' ? [.55, .45] : [.18, .66, .16];
-    let spent = 0;
-    for (const [i, ratio] of ratios.entries()) {
-      const frame = Math.round((count - 1) * ratio);
-      const hold = i === ratios.length - 1 ? timing.addedFrames - spent : Math.round(timing.addedFrames * portions[i]);
-      if (index < frame + spent) return index - spent;
-      if (index < frame + spent + hold) return frame;
-      spent += hold;
-    }
-    return Math.min(count - 1, index - spent);
-  }
-
   const spellPositions = {
     pixel_legacy: { cone:[.81,.51], cast:[.80,.42], hands:[[.21,.43],[.92,.18]], ground:[.53,.88] },
     topdown_pixel: { cone:[.81,.57], cast:[.78,.41], hands:[[.24,.33],[.85,.31]], ground:[.52,.84] },
@@ -336,18 +322,15 @@ function mountSpriteDemos() {
         return false;
       }
     }
-    const index = Math.floor(time * clip.fps);
-    const frameIndex = step.combat && !clip.failed
-      ? combatFrameAt(index, clip.frames.length, step.combat)
-      : step.clip === 'stop_e' ? Math.floor(progress * clip.frames.length) : index;
-    const pose = clip.frames[frameIndex % clip.frames.length];
+    const frameIndex = Math.floor(step.clip === 'stop_e' ? progress * clip.frames.length : time * clip.fps);
+    const pose = clip.frames[clip.loop === false ? Math.min(frameIndex, clip.frames.length - 1) : frameIndex % clip.frames.length];
     const distance = step.slowdown ? 1 - (1 - progress) ** 2 : progress;
     const position = step.from === undefined ? .5 : step.from + (step.to - step.from) * distance;
     const showStatic = paused && elapsed === 0;
     const alpha = showStatic ? 1 : step.fadeIn ? Math.min(1, time / .18) :
       step.fadeOut ? Math.min(1, (step.seconds - time) / .24) : 1;
     const elevation = (step.elevation ?? 0) + (step.lift ?? 0) * distance;
-    const effect = step.combat && step.combat.kind !== 'attack' && !clips[step.clip].failed
+    const effect = /^dnd_(cast|spell|summon)_/.test(step.clip) && !clips[step.clip].failed
       ? { name:step.clip, phase:progress, seconds:time } : undefined;
     drawPose(canvas, ctx, pose, showStatic ? .5 : position, alpha, .44, clip, elevation, effect);
 
@@ -505,10 +488,7 @@ function mountSpriteDemos() {
         topdown_pixel: makeLoryScenes,
         pixel_legacy: makeJavlightScenes,
       }[profile] ?? makeScenes;
-      scenes = makeProfileScenes(pack.clips).map(step => {
-        const combat = combatTimingFor(step.clip, pack.clips[step.clip].fps);
-        return combat ? { ...step, combat, seconds:step.seconds + combat.addedSeconds } : step;
-      });
+      scenes = makeProfileScenes(pack.clips);
       sceneDuration = scenes.reduce((sum, step) => sum + step.seconds, 0);
       elapsed = 0;
       status.hidden = true;
