@@ -21,8 +21,8 @@
   "animations": {
     "idle": {
       "sheet": "animations/idle.webp",
-      "frames": 16,
-      "fps": 6.4,
+      "frames": 32,
+      "fps": 10,
       "loop": true,
       "columns": 8,
       "status": "implemented"

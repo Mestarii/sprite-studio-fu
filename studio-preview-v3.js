@@ -2,7 +2,7 @@
 
 const packManifestUrls = {
   pixel_legacy: new URL('demos/javlight-2d-v1/manifest.json?v=javlight-pixel-3', document.baseURI),
-  topdown_hd: new URL('demos/cecille-hd-v080/manifest.json?v=hd-brazos-1', document.baseURI),
+  topdown_hd: new URL('demos/cecille-hd-v080/manifest.json?v=hd-vivo-1', document.baseURI),
   topdown_pixel: new URL('demos/lory-pixel-v1/manifest.json?v=lory-pixel-suave-2', document.baseURI),
   topdown_token: new URL('demos/troll-tdt-v1/manifest.json?v=grid-size-1', document.baseURI),
   topdown_token_generation: new URL('profiles/tdt-full.json', document.baseURI),

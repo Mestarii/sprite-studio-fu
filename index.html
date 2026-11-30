@@ -97,7 +97,7 @@
   <button id="export">Descargar solicitud de generación</button>
   <small>La descarga contiene la solicitud JSON. Para producir los sprites, entrega también la ilustración de referencia al generador.</small>
 </main>
-<script src="studio-preview-v3.js?v=visual-continuity-1"></script>
+<script src="studio-preview-v3.js?v=hd-vivo-1"></script>
 <script>
   const reference = document.querySelector('#reference'), preview = document.querySelector('#preview');
   let previewUrl;
@@ -233,6 +233,16 @@
       }
     }
   };
+  const hdIdleTiming = { frames:32, columns:8, fps:10, loop:true };
+  const hdIdleMotion = 'Respira con una elevación suave de pecho y hombros, inclina ligeramente la cabeza y transfiere el peso del torso sin levantar los pies. Escalona los gestos para que ocurran en momentos distintos del ciclo de 3,2 s. Conserva la pose maestra en el primer cuadro y vuelve a ella suavemente al cerrar el bucle. Mantén foco, luz, escala, apoyos y encuadre.';
+  const hdIdlePoses = {
+    idle: 'Parpadea una vez hacia el cuadro 14. Baja los párpados con la expresión relajada y ábrelos en dos pasos breves.',
+    idle_se: 'En diagonal, parpadea una vez hacia el cuadro 18 si se ven los ojos. Mantén el ángulo de la cara.',
+    idle_s: 'De frente, parpadea una vez hacia el cuadro 21. La cabeza acompaña con una inclinación pequeña.',
+    idle_n: 'De espaldas, expresa el cambio de peso con los hombros y una ligera inclinación de la cabeza. Conserva la orientación de la espalda.',
+    idle_ne: 'En diagonal de espaldas, mueve ligeramente la cabeza y el hombro cercano. Conserva la perspectiva y la oclusión del rostro.',
+  };
+
   function tokenFramingFor(frame, overhead) {
     const dimension = overhead ? Math.max(frame.width, frame.height) : frame.height;
     const target = dimension === 96 ? 88 : 472;
@@ -402,6 +412,14 @@
       hurt_guard:'Golpe al costado: encogerse, proteger el flanco y cargar el peso sobre la pierna opuesta. Sostener la defensa en los cuadros 4–6 y recuperar el equilibrio.',
       idle_exhausted:'Hombros caídos, cabeza baja, mano cerca del costado y respiración pesada con pausa al exhalar. Mostrar la herida por la postura; conservar paleta, facciones y punto de apoyo. Cerrar el bucle sin salto.'
     };
+    if (profile === 'topdown_hd') {
+      artDirection.idleMotion = hdIdleMotion;
+      for (const [name, pose] of Object.entries(hdIdlePoses)) {
+        if (!packageAnimations[name]) continue;
+        Object.assign(packageAnimations[name], hdIdleTiming);
+        poses[name] = pose;
+      }
+    }
     for (const view of ['n','ne']) poses[`idle_${view}_look`] = 'Conservar el cuerpo de espaldas. Girar la cabeza para mirar por encima del hombro y regresar a la pose de partida.';
     poses.idle_n_look_left = 'Mirar por encima del hombro izquierdo con hombros y pies en su dirección original.';
     for (const suffix of ['', '_n']) {
